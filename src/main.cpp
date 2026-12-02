@@ -9,7 +9,6 @@
 #include <esp_freertos_hooks.h>
 #include "AsyncTaskRunner.h"
 #include "Puzzle.h"
-#include "PuzzleTasks.h"
 #include "webui.h"
 
 namespace {
@@ -130,12 +129,6 @@ String jsonQuote(const String &value) {
 }
 
 bool resolveTask(const String &command, AsyncTaskFunction &function, const void *&context, String &input) {
-  if (command == "delayed") {
-    function = runDelayedTask;
-    context = nullptr;
-    input = "";
-    return true;
-  }
   size_t puzzleCount = 0;
   const Puzzle *const *puzzles = getPuzzles(puzzleCount);
   for (size_t i = 0; i < puzzleCount; ++i) {

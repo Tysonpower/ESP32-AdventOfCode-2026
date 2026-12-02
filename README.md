@@ -2,7 +2,7 @@
 
 PlatformIO firmware for an ESP32-S3 using the Arduino framework on top of FreeRTOS.
 It starts an open Wi-Fi access point named **AdventOfCode**, serves a captive portal
-and dashboard, and exposes system information and a delayed Hello World command.
+and dashboard, and exposes system information and the Advent of Code puzzles.
 
 ## Build and flash
 
@@ -13,9 +13,8 @@ and dashboard, and exposes system information and a delayed Hello World command.
 4. Join the **AdventOfCode** Wi-Fi network. It has no password. The dashboard
    should open automatically; otherwise visit `http://192.168.4.1/`.
 
-The dashboard reports free heap and per-core CPU utilization. Its terminal commands
-run on the ESP32 and return their measured execution time; **Delayed** waits five
-seconds on the device before returning `Hello World!`.
+The dashboard reports free heap and per-core CPU utilization. Puzzle tasks run on
+the ESP32 and return their measured execution time in the terminal.
 
 ## Puzzle structure
 
