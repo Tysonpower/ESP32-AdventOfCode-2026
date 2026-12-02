@@ -1,5 +1,8 @@
 # ESP32 Advent of Code 2026
 
+<img width="1279" height="716" alt="image" src="https://github.com/user-attachments/assets/a63fd1ea-1f0c-4846-8822-686aa0d37f2b" />
+<br><br>
+
 PlatformIO firmware for an ESP32-S3 using the Arduino framework on top of FreeRTOS.
 It starts an open Wi-Fi access point named **AdventOfCode**, serves a captive portal
 and dashboard, and exposes system information and the Advent of Code puzzles.
