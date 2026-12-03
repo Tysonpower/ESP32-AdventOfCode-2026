@@ -35,6 +35,8 @@ static const char INDEX_HTML[] PROGMEM = R"AOCHTML(
 .tool-button{background:rgba(48,44,54,.48);backdrop-filter:blur(12px)}.tool-button:hover{background:rgba(71,52,62,.62)}
 .termbar>.circle{flex:0 0 10px;min-width:10px}.termbar .termname{flex:1 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.termbar .term-duration{flex:0 1 auto;min-width:0;max-width:48%;overflow:hidden;text-overflow:ellipsis}
 @media(max-width:700px){.termbar{gap:7px;padding:0 10px}.terminal-window{position:relative}.termbar .term-duration{position:absolute;left:0;right:0;top:auto;bottom:0;z-index:1;width:100%;max-width:none;margin:0;padding:10px 14px;border-top:1px solid #ffffff20;background:rgba(30,28,36,.9);font-size:11px;line-height:1.3;white-space:normal;overflow:visible;text-overflow:clip;text-align:right}.termout{padding-bottom:58px}}
+.snowfall i{filter:none;box-shadow:0 0 4px #bde8ffad;will-change:transform,opacity}
+@media(max-width:700px){.puzzle-part{-webkit-backdrop-filter:none;backdrop-filter:none}}
 </style></head>
 <body>
 <div class="dashboard">

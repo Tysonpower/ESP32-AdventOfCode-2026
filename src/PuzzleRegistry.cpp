@@ -3,11 +3,13 @@
 // Add one factory for every puzzle file in src/puzzles.
 const Puzzle *createDay01Puzzle();
 const Puzzle *createDay02Puzzle();
+const Puzzle *createDay03Puzzle();
 
 namespace {
 const Puzzle *const PUZZLES[] = {
   createDay01Puzzle(),
   createDay02Puzzle(),
+  createDay03Puzzle(),
 };
 }
 
