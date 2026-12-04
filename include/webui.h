@@ -52,7 +52,24 @@ static const char INDEX_HTML[] PROGMEM = R"AOCHTML(
 const $=id=>document.getElementById(id);let pollTimer=0,activePanel=0;
 async function refresh(){try{const r=await fetch('/api/status',{cache:'no-store'});if(!r.ok)throw Error();const s=await r.json();$('conn').textContent='Connected';$('ip').textContent=s.ip;$('clients').textContent=`${s.clients} client${s.clients===1?'':'s'}`;$('heap').textContent=`${s.usedHeapKB} KB`;$('heapSub').textContent=`free: ${s.freeHeapKB} KB of ${s.totalHeapKB} KB`;$('heapPct').textContent=`${s.heapUsedPercent}%`;$('heapBar').style.width=`${s.heapUsedPercent}%`;$('flash').textContent=`${s.flashUsedKB} / ${s.flashTotalKB} KB`;$('flashSub').textContent='Flash chip capacity';$('flashPct').textContent=`${s.flashUsedPercent}%`;$('flashBar').style.width=`${s.flashUsedPercent}%`;$('cpu').textContent=`${s.cpu0}% / ${s.cpu1}%`;$('cpu0Bar').style.width=`${s.cpu0}%`;$('cpu1Bar').style.width=`${s.cpu1}%`}catch(e){$('conn').textContent='Not reachable'}}
 function showPanel(title,content){activePanel++;document.body.classList.add('terminal-open');$('terminalPanel').classList.remove('hidden');$('termname').textContent=title;$('termout').textContent=content;$('termDuration').hidden=false;$('termDuration').classList.add('running');$('termDuration').textContent='Running';return activePanel}
-function showPuzzleInfo(p,part){$('infoTitle').textContent=p.title+' · '+part.title;$('infoDescription').textContent=part.description;$('infoData').textContent=p.inputData;$('puzzleInfo').showModal()}
+let infoRequest = 0;
+async function showPuzzleInfo(p,part) {
+  const requestId = ++infoRequest;
+  const dialog = $('puzzleInfo');
+  const input = $('infoData');
+  $('infoTitle').textContent = p.title + ' · ' + part.title;
+  $('infoDescription').textContent = part.description;
+  input.textContent = 'Loading input data …';
+  dialog.showModal();
+  try {
+    const response = await fetch('/api/puzzle-input?day=' + encodeURIComponent(p.id), {cache:'no-store'});
+    if (!response.ok) throw Error('Could not load input data');
+    const data = await response.text();
+    if (requestId === infoRequest && dialog.open) input.textContent = data;
+  } catch {
+    if (requestId === infoRequest && dialog.open) input.textContent = 'Could not load input data.';
+  }
+}
 function showPuzzleCode(p,part){$('codeTitle').textContent=p.title+' · '+part.title;$('codeContent').textContent=part.sourceCode;$('puzzleCode').showModal()}
 function renderTaskOutput(command,output){$('termout').textContent=`aoc@esp32:~$ ${command}\n\n${output||''}`}
 function setPartStatus(part,text,state){if(!part)return;const node=$('partStatus-'+part.id);if(node){node.textContent=text;node.className='part-status'+(state?' '+state:'')}}

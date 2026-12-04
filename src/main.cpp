@@ -1,4 +1,5 @@
 #include <Arduino.h>
+#include <string.h>
 #include <WiFi.h>
 #include <DNSServer.h>
 #include <ESPAsyncWebServer.h>
@@ -152,7 +153,7 @@ void sendPuzzles(AsyncWebServerRequest *request) {
   for (size_t i = 0; i < count; ++i) {
     if (i) json += ",";
     json += "{\"id\":" + jsonQuote(puzzles[i]->id()) + ",\"title\":" + jsonQuote(puzzles[i]->title()) +
-      ",\"inputData\":" + jsonQuote(puzzles[i]->part1.inputData) + ",\"parts\":[";
+      ",\"parts\":[";
     const PuzzlePart *parts[] = {&puzzles[i]->part1, &puzzles[i]->part2};
     for (uint8_t index = 0; index < 2; ++index) {
       const PuzzlePart &part = *parts[index];
@@ -187,6 +188,18 @@ void setupRoutes() {
   });
   server.on("/api/status", HTTP_GET, sendStatus);
   server.on("/api/puzzles", HTTP_GET, sendPuzzles);
+  server.on("/api/puzzle-input", HTTP_GET, [](AsyncWebServerRequest *request) {
+    const Puzzle *puzzle = request->hasParam("day")
+        ? findPuzzle(request->getParam("day")->value()) : nullptr;
+    if (!puzzle) {
+      request->send(404, "text/plain", "Puzzle not found");
+      return;
+    }
+
+    const char *input = puzzle->part1.inputData;
+    request->send(request->beginResponse_P(200, "text/plain; charset=utf-8",
+        reinterpret_cast<const uint8_t *>(input), strlen(input)));
+  });
   server.on("/api/run", HTTP_GET, [](AsyncWebServerRequest *request) {
     const int64_t started = esp_timer_get_time();
     String output;
