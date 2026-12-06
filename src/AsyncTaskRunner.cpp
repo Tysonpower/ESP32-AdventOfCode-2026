@@ -67,16 +67,17 @@ bool AsyncTaskRunner::start(AsyncTaskFunction function, const void *context, con
   return true;
 }
 
-AsyncTaskResult AsyncTaskRunner::get(uint32_t jobId) {
+AsyncTaskResult AsyncTaskRunner::get(uint32_t jobId, bool consume) {
   AsyncTaskResult result;
   if (!mutex_ || xSemaphoreTake(mutex_, portMAX_DELAY) != pdTRUE) return result;
-  for (const Job &job : jobs_) {
+  for (Job &job : jobs_) {
     if (job.id != jobId || job.state == 0) continue;
     result.found = true;
     result.pending = job.state == 1;
     result.output = job.output;
     if (!result.pending) {
       result.durationMs = job.durationMs;
+      if (consume) job = Job{};
     }
     break;
   }

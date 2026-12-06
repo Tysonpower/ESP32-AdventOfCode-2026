@@ -204,7 +204,8 @@ void setupRoutes() {
     const int64_t started = esp_timer_get_time();
     String output;
     if (request->hasParam("id")) {
-      sendTaskResult(request, taskRunner.get(request->getParam("id")->value().toInt()));
+      sendTaskResult(request, taskRunner.get(request->getParam("id")->value().toInt(),
+                                            request->hasParam("consume")));
       return;
     }
     if (!request->hasParam("cmd")) {

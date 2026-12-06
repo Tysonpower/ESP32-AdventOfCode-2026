@@ -33,7 +33,7 @@ class AsyncTaskRunner {
 public:
   AsyncTaskRunner();
   bool start(AsyncTaskFunction function, const void *context, const String &input, uint32_t &jobId);
-  AsyncTaskResult get(uint32_t jobId);
+  AsyncTaskResult get(uint32_t jobId, bool consume = false);
 
 private:
   struct Job {
