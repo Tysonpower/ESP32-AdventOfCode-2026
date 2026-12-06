@@ -6,6 +6,7 @@ const Puzzle *createDay02Puzzle();
 const Puzzle *createDay03Puzzle();
 const Puzzle *createDay04Puzzle();
 const Puzzle *createDay05Puzzle();
+const Puzzle *createDay06Puzzle();
 
 namespace {
 const Puzzle *const PUZZLES[] = {
@@ -14,6 +15,7 @@ const Puzzle *const PUZZLES[] = {
   createDay03Puzzle(),
   createDay04Puzzle(),
   createDay05Puzzle(),
+  createDay06Puzzle(),
 };
 }
 
