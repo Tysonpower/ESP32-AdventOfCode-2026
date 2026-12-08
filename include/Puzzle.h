@@ -6,14 +6,13 @@
 struct PuzzlePart {
   PuzzlePart() = default;
   PuzzlePart(const char *partId, const char *partTitle, const char *partDescription,
-             const char *partInput, const char *partCode, AsyncTaskFunction partTask)
+             const char *partInput, AsyncTaskFunction partTask)
       : id(partId), title(partTitle), description(partDescription), inputData(partInput),
-        sourceCode(partCode), task(partTask) {}
+        task(partTask) {}
   const char *id = "";
   const char *title = "";
   const char *description = "";
   const char *inputData = "";
-  const char *sourceCode = "";
   AsyncTaskFunction task = nullptr;
 };
 

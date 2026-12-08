@@ -8,8 +8,8 @@ class Day1Puzzle final : public Puzzle {
 public:
   Day1Puzzle() {
     const char *input = inputData();
-    part1 = {"day-1-part-1", "Part 1 · Most frequent IDs", descriptionPart1(), input, sourceCodePart1(), runPart1};
-    part2 = {"day-1-part-2", "Part 2 · Least frequent IDs", descriptionPart2(), input, sourceCodePart2(), runPart2};
+    part1 = {"day-1-part-1", "Part 1 · Most frequent IDs", descriptionPart1(), input, runPart1};
+    part2 = {"day-1-part-2", "Part 2 · Least frequent IDs", descriptionPart2(), input, runPart2};
   }
   const char *id() const override { return "day-1"; }
   const char *title() const override { return "Day 1: Dusty Shed"; }
@@ -2084,97 +2084,6 @@ Analyze your list of IDs again. What do you get if you multiply together the thr
 622
 570)DAY1INPUT";
   }
-  const char *sourceCodePart1() const {
-    return R"DAY1CODE(void executePart1(TaskOutput &output, const String &input) const {
-  struct IdCount { long long id; uint32_t count; };
-  std::vector<IdCount> counts;
-  output.println("Reading container IDs and counting their frequency …");
-
-  size_t start = 0;
-  while (start < input.length()) {
-    size_t end = input.indexOf('\n', start);
-    if (end == (size_t)-1) end = input.length();
-    String line = input.substring(start, end);
-    line.trim();
-    start = end + 1;
-    if (line.isEmpty()) continue;
-
-    char *parseEnd = nullptr;
-    const long long id = strtoll(line.c_str(), &parseEnd, 10);
-    if (parseEnd == line.c_str() || *parseEnd != '\0') {
-      output.println("Error: Invalid ID: " + line);
-      return;
-    }
-    auto found = std::find_if(counts.begin(), counts.end(), [id](const IdCount &entry) { return entry.id == id; });
-    if (found == counts.end()) counts.push_back({id, 1});
-    else ++found->count;
-  }
-
-  if (counts.size() < 3) {
-    output.println("Error: At least three distinct IDs are required.");
-    return;
-  }
-  std::sort(counts.begin(), counts.end(), [](const IdCount &a, const IdCount &b) {
-    return a.count != b.count ? a.count > b.count : a.id < b.id;
-  });
-
-  output.println("IDs sorted by frequency:");
-  uint64_t product = 1;
-  for (size_t i = 0; i < 3; ++i) {
-    output.println(String(i + 1) + ". ID " + String((long long)counts[i].id) + " — " + String(counts[i].count) + " occurrences");
-    product *= (uint64_t)counts[i].id;
-  }
-  char productText[24];
-  snprintf(productText, sizeof(productText), "%llu", (unsigned long long)product);
-  output.println("Product of the three most frequent IDs: " + String(productText));
-})DAY1CODE";
-  }
-  const char *sourceCodePart2() const {
-    return R"DAY1PART2CODE(void executePart2(TaskOutput &output, const String &input) const {
-  struct IdCount { long long id; uint32_t count; };
-  std::vector<IdCount> counts;
-  output.println("Reading container IDs and counting their frequency …");
-
-  size_t start = 0;
-  while (start < input.length()) {
-    size_t end = input.indexOf('\n', start);
-    if (end == (size_t)-1) end = input.length();
-    String line = input.substring(start, end);
-    line.trim();
-    start = end + 1;
-    if (line.isEmpty()) continue;
-
-    char *parseEnd = nullptr;
-    const long long id = strtoll(line.c_str(), &parseEnd, 10);
-    if (parseEnd == line.c_str() || *parseEnd != '\0') {
-      output.println("Error: Invalid ID: " + line);
-      return;
-    }
-    auto found = std::find_if(counts.begin(), counts.end(), [id](const IdCount &entry) { return entry.id == id; });
-    if (found == counts.end()) counts.push_back({id, 1});
-    else ++found->count;
-  }
-
-  if (counts.size() < 3) {
-    output.println("Error: At least three distinct IDs are required.");
-    return;
-  }
-  std::sort(counts.begin(), counts.end(), [](const IdCount &a, const IdCount &b) {
-    return a.count != b.count ? a.count < b.count : a.id < b.id;
-  });
-
-  output.println("IDs sorted by frequency:");
-  uint64_t product = 1;
-  for (size_t i = 0; i < 3; ++i) {
-    output.println(String(i + 1) + ". ID " + String((long long)counts[i].id) + " — " + String(counts[i].count) + " occurrences");
-    product *= (uint64_t)counts[i].id;
-  }
-  char productText[24];
-  snprintf(productText, sizeof(productText), "%llu", (unsigned long long)product);
-  output.println("Product of the three least frequent IDs: " + String(productText));
-})DAY1PART2CODE";
-  }
-
   void executePart1(TaskOutput &output, const String &input) const {
     struct IdCount { long long id; uint32_t count; };
     std::vector<IdCount> counts;

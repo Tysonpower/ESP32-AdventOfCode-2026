@@ -10,9 +10,9 @@ class Day4Puzzle final : public Puzzle {
 public:
   Day4Puzzle() {
     const char *input = inputData();
-    part1 = {"day-4-part-1", "Part 1 · Barcode Repair", descriptionPart1(), input, sourceCodePart1(), runPart1};
+    part1 = {"day-4-part-1", "Part 1 · Barcode Repair", descriptionPart1(), input, runPart1};
     part2 = {"day-4-part-2", "Part 2 · Single Barcode", descriptionPart2(),
-             input, sourceCodePart2(), runPart2};
+             input, runPart2};
   }
 
   const char *id() const override { return "day-4"; }
@@ -4042,63 +4042,6 @@ The printer repeats its instruction sequence and cuts it off at the original bar
 For example, rgb is enough for rgbrgbrgbr, and vr can reproduce ?rv. The six sample barcodes require 3, 2, 5, 4, 1, and 1 instructions, for a total of 16.)DAY4DESC";
   }
 
-  static const char *sourceCodePart1() {
-    return R"DAY4CODE(void runPart1(const void *, TaskOutput &output, const String &input) {
-  uint64_t total = 0;
-  size_t barcodeCount = 0;
-  size_t start = 0;
-  while (start < input.length()) {
-    size_t end = input.indexOf('\n', start);
-    if (end == (size_t)-1) end = input.length();
-    String barcode = input.substring(start, end);
-    barcode.trim();
-    start = end + 1;
-    const size_t length = barcode.length();
-    if (length == 0) continue;
-
-    for (size_t i = 0; i < length; ++i) {
-      if (barcode[i] != '?' && !strchr("roygbv", barcode[i])) {
-        output.println("Error: invalid barcode color. Use r, o, y, g, b, v, or ?.");
-        return;
-      }
-    }
-
-    std::unique_ptr<char[]> slots(new (std::nothrow) char[length]);
-    if (!slots) {
-      output.println("Error: not enough memory to process the barcode.");
-      return;
-    }
-
-    size_t period = 1;
-    for (; period < length; ++period) {
-      memset(slots.get(), 0, period);
-      bool compatible = true;
-      for (size_t i = 0; i < length; ++i) {
-        const char color = barcode[i];
-        if (color == '?') continue;
-        // These positions share one instruction in the repeating sequence.
-        char &slot = slots[i % period];
-        if (slot != 0 && slot != color) {
-          compatible = false;
-          break;
-        }
-        slot = color;
-      }
-      if (compatible) break;
-      if (period % 32 == 0) vTaskDelay(1);
-    }
-
-    total += period;
-    if (++barcodeCount % 32 == 0) vTaskDelay(1);
-  }
-
-  output.println(String("Barcodes processed: ") + String((unsigned long)barcodeCount));
-  char result[24];
-  snprintf(result, sizeof(result), "%llu", (unsigned long long)total);
-  output.println(String("Total required instructions: ") + result);
-})DAY4CODE";
-  }
-
   static void runPart1(const void *, TaskOutput &output, const String &input) {
     uint64_t total = 0;
     size_t barcodeCount = 0;
@@ -4158,56 +4101,6 @@ For example, rgb is enough for rgbrgbrgbr, and vr can reproduce ?rv. The six sam
     return R"DAY4DESC(The document contains a single damaged barcode split across lines. Remove the whitespace and join the lines in order.
 
 Find the shortest sequence of colors that the printer can repeat to match every readable position in the joined barcode. A question mark can match any color. The example in the puzzle requires 16 instructions.)DAY4DESC";
-  }
-
-  static const char *sourceCodePart2() {
-    return R"DAY4CODE(void runPart2(const void *, TaskOutput &output, const String &input) {
-  String barcode;
-  if (!barcode.reserve(input.length())) {
-    output.println("Error: not enough memory to process the barcode.");
-    return;
-  }
-  for (size_t i = 0; i < input.length(); ++i) {
-    const char color = input[i];
-    if (isspace(static_cast<unsigned char>(color))) continue;
-    if (color != '?' && !strchr("roygbv", color)) {
-      output.println("Error: invalid barcode color. Use r, o, y, g, b, v, or ?.");
-      return;
-    }
-    barcode += color;
-  }
-
-  const size_t length = barcode.length();
-  if (length == 0) {
-    output.println("Error: the barcode is empty.");
-    return;
-  }
-  output.println(String("Joined barcode length: ") + String((unsigned long)length));
-
-  size_t period = 1;
-  for (; period < length; ++period) {
-    bool compatible = true;
-    for (size_t i = period; i < length; ++i) {
-      const char color = barcode[i];
-      if (color == '?') continue;
-
-      // Compare with the previous readable color in the same printer slot.
-      size_t previous = i;
-      do {
-        previous -= period;
-      } while (previous >= period && barcode[previous] == '?');
-
-      if (barcode[previous] != '?' && barcode[previous] != color) {
-        compatible = false;
-        break;
-      }
-    }
-    if (compatible) break;
-    if (period % 16 == 0) vTaskDelay(1);
-  }
-
-  output.println(String("Minimum required instructions: ") + String((unsigned long)period));
-})DAY4CODE";
   }
 
   static void runPart2(const void *, TaskOutput &output, const String &input) {

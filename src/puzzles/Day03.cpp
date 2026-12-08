@@ -8,8 +8,8 @@ class Day3Puzzle final : public Puzzle {
 public:
   Day3Puzzle() {
     const char *input = inputData();
-    part1 = {"day-3-part-1", "Part 1 · Forest Squares", descriptionPart1(), input, sourceCodePart1(), runPart1};
-    part2 = {"day-3-part-2", "Part 2 · Rotated Squares", descriptionPart2(), input, sourceCodePart2(), runPart2};
+    part1 = {"day-3-part-1", "Part 1 · Forest Squares", descriptionPart1(), input, runPart1};
+    part2 = {"day-3-part-2", "Part 2 · Rotated Squares", descriptionPart2(), input, runPart2};
   }
 
   const char *id() const override { return "day-3"; }
@@ -191,130 +191,6 @@ For example, the map below contains five squares:
 A completely filled 7x7 map contains 196 squares when rotated squares are included.
 
 Using the same forest map as Part 1, how many squares are there in total?)DAY3PART2DESC";
-  }
-
-  const char *sourceCodePart1() const {
-    return R"DAY3CODE(void executePart1(TaskOutput &output, const String &input) const {
-  std::vector<String> rows;
-  size_t start = 0;
-  while (start < input.length()) {
-    size_t end = input.indexOf('\n', start);
-    if (end == (size_t)-1) end = input.length();
-    String row = input.substring(start, end);
-    row.trim();
-    start = end + 1;
-    if (row.isEmpty()) continue;
-    for (size_t col = 0; col < row.length(); ++col) {
-      if (row[col] != '#' && row[col] != '.') {
-        output.println(String("Error: invalid map character '") + row[col] + "'. Use only # and .");
-        return;
-      }
-    }
-    rows.push_back(row);
-  }
-
-  if (rows.empty()) {
-    output.println("Error: the forest map is empty.");
-    return;
-  }
-  const size_t width = rows[0].length();
-  for (size_t row = 1; row < rows.size(); ++row) {
-    if (rows[row].length() != width) {
-      output.println("Error: all rows in the forest map must have the same width.");
-      return;
-    }
-  }
-
-  output.println(String("Checking tree-corner squares in a ") + String((unsigned long)rows.size()) + "x" +
-                 String((unsigned long)width) + " map...");
-  uint64_t squareCount = 0;
-  for (size_t top = 0; top < rows.size(); ++top) {
-    for (size_t left = 0; left < width; ++left) {
-      for (size_t side = 1; top + side < rows.size() && left + side < width; ++side) {
-        if (rows[top][left] == '#' && rows[top][left + side] == '#' &&
-            rows[top + side][left] == '#' && rows[top + side][left + side] == '#') {
-          ++squareCount;
-        }
-      }
-    }
-  }
-
-  char result[24];
-  snprintf(result, sizeof(result), "%llu", (unsigned long long)squareCount);
-  output.println(String("Grid-aligned squares: ") + result);
-})DAY3CODE";
-  }
-
-  const char *sourceCodePart2() const {
-    return R"DAY3PART2(void executePart2(TaskOutput &output, const String &input) const {
-  struct TreePoint { int32_t x; int32_t y; };
-  std::vector<String> rows;
-  size_t start = 0;
-  while (start < input.length()) {
-    size_t end = input.indexOf('\n', start);
-    if (end == (size_t)-1) end = input.length();
-    String row = input.substring(start, end);
-    row.trim();
-    start = end + 1;
-    if (row.isEmpty()) continue;
-    for (size_t col = 0; col < row.length(); ++col) {
-      if (row[col] != '#' && row[col] != '.') {
-        output.println(String("Error: invalid map character '") + row[col] + "'. Use only # and .");
-        return;
-      }
-    }
-    rows.push_back(row);
-  }
-
-  if (rows.empty()) {
-    output.println("Error: the forest map is empty.");
-    return;
-  }
-  const size_t width = rows[0].length();
-  for (size_t y = 1; y < rows.size(); ++y) {
-    if (rows[y].length() != width) {
-      output.println("Error: all rows in the forest map must have the same width.");
-      return;
-    }
-  }
-
-  std::vector<TreePoint> trees;
-  for (size_t y = 0; y < rows.size(); ++y)
-    for (size_t x = 0; x < width; ++x)
-      if (rows[y][x] == '#') trees.push_back({(int32_t)x, (int32_t)y});
-
-  std::sort(trees.begin(), trees.end(), [](const TreePoint &a, const TreePoint &b) {
-    return a.x != b.x ? a.x < b.x : a.y < b.y;
-  });
-  output.println(String("Searching rotated squares among ") + String((unsigned long)trees.size()) + " trees...");
-
-  uint64_t squareCount = 0;
-  uint64_t checkedPairs = 0;
-  for (size_t i = 0; i < trees.size(); ++i) {
-    for (size_t j = i + 1; j < trees.size(); ++j) {
-      if ((++checkedPairs & 0xFFFF) == 0) vTaskDelay(1);
-      const TreePoint &a = trees[i];
-      const TreePoint &b = trees[j];
-      const int32_t dx = b.x - a.x;
-      const int32_t dy = b.y - a.y;
-      // Keep only one diagonal direction (rightward and downward or horizontal).
-      if (dx == 0 || dy < 0 || (dx % 2 != dy % 2)) continue;
-
-      const int32_t x3 = (a.x + b.x - dy) / 2;
-      const int32_t y3 = (a.y + b.y + dx) / 2;
-      const int32_t x4 = (a.x + b.x + dy) / 2;
-      const int32_t y4 = (a.y + b.y - dx) / 2;
-      if (x3 < 0 || y3 < 0 || x4 < 0 || y4 < 0 ||
-          x3 >= (int32_t)width || x4 >= (int32_t)width ||
-          y3 >= (int32_t)rows.size() || y4 >= (int32_t)rows.size()) continue;
-      if (rows[y3][x3] == '#' && rows[y4][x4] == '#') ++squareCount;
-    }
-  }
-
-  char result[24];
-  snprintf(result, sizeof(result), "%llu", (unsigned long long)squareCount);
-  output.println(String("Squares including rotations: ") + result);
-})DAY3PART2";
   }
 
   void executePart1(TaskOutput &output, const String &input) const {

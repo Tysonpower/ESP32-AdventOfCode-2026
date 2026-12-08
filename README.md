@@ -22,8 +22,8 @@ the ESP32 and return their measured execution time in the terminal.
 ## Puzzle structure
 
 Each day lives in its own file under `src/puzzles` (for example, `Day01.cpp`). The
-day class keeps its title and shared input together with separate descriptions, source
-views, and task functions for both puzzle parts. Register each new day in
+day class keeps its title and shared input together with separate descriptions
+and task functions for both puzzle parts. Register each new day in
 `src/PuzzleRegistry.cpp`; shared task infrastructure stays outside the day files.
 
 ## Notes

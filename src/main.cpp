@@ -159,7 +159,7 @@ void sendPuzzles(AsyncWebServerRequest *request) {
       const PuzzlePart &part = *parts[index];
       if (index) json += ",";
       json += "{\"id\":" + jsonQuote(part.id) + ",\"title\":" + jsonQuote(part.title) +
-        ",\"description\":" + jsonQuote(part.description) + ",\"sourceCode\":" + jsonQuote(part.sourceCode) + "}";
+        ",\"description\":" + jsonQuote(part.description) + ",\"runnable\":" + (part.task ? "true" : "false") + "}";
     }
     json += "]}";
   }

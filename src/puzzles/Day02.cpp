@@ -8,8 +8,8 @@ class Day2Puzzle final : public Puzzle {
 public:
   Day2Puzzle() {
     const char *input = inputData();
-    part1 = {"day-2-part-1", "Part 1 · Robot Waypoints", descriptionPart1(), input, sourceCodePart1(), runPart1};
-    part2 = {"day-2-part-2", "Part 2 · Greedy Robot Route", descriptionPart2(), input, sourceCodePart2(), runPart2};
+    part1 = {"day-2-part-1", "Part 1 · Robot Waypoints", descriptionPart1(), input, runPart1};
+    part2 = {"day-2-part-2", "Part 2 · Greedy Robot Route", descriptionPart2(), input, runPart2};
   }
 
   const char *id() const override { return "day-2"; }
@@ -41,100 +41,6 @@ Rearrange the instructions one at a time. At each waypoint, choose the remaining
 For example, the program rybryb can be rearranged to rrbbyy for a total distance of 32. The programs vrvbvg, groovyyoyo, and roygbvroygbvroygbv produce distances 33, 55, and 103 respectively.
 
 Using the same input program as Part 1, greedily rearrange its instructions and calculate the resulting total distance.)DAY2PART2DESC";
-  }
-
-  const char *sourceCodePart1() const {
-    return R"DAY2CODE(void executePart1(TaskOutput &output, const String &input) const {
-  const char *colors = "roygbv";
-  String program = input;
-  program.trim();
-  int currentPosition = 0; // The robot starts at red.
-  uint64_t totalDistance = 0;
-  uint32_t processed = 0;
-
-  output.println(String("Starting at red; processing ") + String((unsigned long)program.length()) + " program characters...");
-  for (size_t i = 0; i < program.length(); ++i) {
-    const char instruction = program[i];
-    if (isspace((unsigned char)instruction)) continue;
-
-    const char *targetColor = strchr(colors, instruction);
-    if (targetColor == nullptr) {
-      output.println(String("Error: invalid waypoint color '") + instruction + "'. Use only r, o, y, g, b, and v.");
-      return;
-    }
-
-    const int targetPosition = (int)(targetColor - colors);
-    int distance = (targetPosition - currentPosition + 6) % 6;
-    if (distance == 0) distance = 6; // The next waypoint of the same color is one full cycle away.
-    totalDistance += (uint64_t)distance;
-    currentPosition = targetPosition;
-    ++processed;
-    if (processed % 100 == 0) {
-      output.println(String("Processed ") + String((unsigned long)processed) + " instructions; distance so far: " +
-                     String((unsigned long long)totalDistance));
-    }
-  }
-
-  char result[24];
-  snprintf(result, sizeof(result), "%llu", (unsigned long long)totalDistance);
-  output.println(String("Total distance traveled: ") + result);
-})DAY2CODE";
-  }
-
-  const char *sourceCodePart2() const {
-    return R"DAY2PART2(void executePart2(TaskOutput &output, const String &input) const {
-  const char *colors = "roygbv";
-  uint32_t remaining[6] = {0, 0, 0, 0, 0, 0};
-  String program = input;
-  program.trim();
-  uint32_t instructionCount = 0;
-
-  for (size_t i = 0; i < program.length(); ++i) {
-    const char instruction = program[i];
-    if (isspace((unsigned char)instruction)) continue;
-    const char *color = strchr(colors, instruction);
-    if (color == nullptr) {
-      output.println(String("Error: invalid waypoint color '") + instruction + "'. Use only r, o, y, g, b, and v.");
-      return;
-    }
-    ++remaining[color - colors];
-    ++instructionCount;
-  }
-
-  int currentPosition = 0;
-  uint64_t totalDistance = 0;
-  String rearranged;
-  rearranged.reserve(instructionCount);
-  output.println(String("Greedily rearranging ") + String((unsigned long)instructionCount) + " instructions...");
-
-  for (uint32_t step = 0; step < instructionCount; ++step) {
-    int bestColor = -1;
-    int bestDistance = -1;
-    for (int color = 0; color < 6; ++color) {
-      if (remaining[color] == 0) continue;
-      int distance = (color - currentPosition + 6) % 6;
-      if (distance == 0) distance = 6;
-      if (distance > bestDistance) {
-        bestDistance = distance;
-        bestColor = color;
-      }
-    }
-
-    --remaining[bestColor];
-    totalDistance += (uint64_t)bestDistance;
-    currentPosition = bestColor;
-    rearranged += colors[bestColor];
-    if ((step + 1) % 100 == 0) {
-      output.println(String("Rearranged ") + String((unsigned long)(step + 1)) + " instructions; distance so far: " +
-                     String((unsigned long long)totalDistance));
-    }
-  }
-
-  output.println(String("Greedy rearrangement: ") + rearranged);
-  char result[24];
-  snprintf(result, sizeof(result), "%llu", (unsigned long long)totalDistance);
-  output.println(String("Total distance after rearranging: ") + result);
-})DAY2PART2";
   }
 
   void executePart1(TaskOutput &output, const String &input) const {
