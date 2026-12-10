@@ -1,6 +1,7 @@
 #include "AsyncTaskRunner.h"
 #include <esp_timer.h>
 #include <new>
+#include <utility>
 
 AsyncTaskRunner::AsyncTaskRunner() : mutex_(xSemaphoreCreateMutex()) {}
 
@@ -102,7 +103,7 @@ void AsyncTaskRunner::execute(TaskContext *context) {
   const int64_t startedUs = job.startedUs;
   const AsyncTaskFunction function = job.function;
   const void *functionContext = job.context;
-  const String input = job.input;
+  const String input = std::move(job.input);
   xSemaphoreGive(mutex_);
 
   TaskOutput output(this, context->slot, context->id);

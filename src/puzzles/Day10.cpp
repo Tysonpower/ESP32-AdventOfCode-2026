@@ -1,5 +1,7 @@
 #include "Puzzle.h"
 #include <algorithm>
+#include <array>
+#include <atomic>
 #include <deque>
 #include <memory>
 #include <new>
@@ -262,7 +264,9 @@ private:
     // their joint positions densely so even large mazes only need one bit per state.
     if (count == 2) {
       std::vector<Tile> id(map.size(), unreachable);
-      std::vector<Tile> cells{initial[0]};
+      std::vector<Tile> cells;
+      cells.reserve(map.size() - std::count(map.begin(), map.end(), '#'));
+      cells.push_back(initial[0]);
       id[initial[0]] = 0;
       auto collect = [&](size_t head, size_t base) {
         while (head < cells.size()) {
@@ -283,7 +287,7 @@ private:
         collect(split, split);
         const uint32_t stride = cells.size() - split;
         const uint32_t states = split * stride;
-        constexpr size_t frontierLimit = 7168;
+        constexpr size_t frontierLimit = 5632;
         constexpr size_t blockSize = 4096;
         if (states <= 1400000) {
           struct PackedState {
@@ -300,20 +304,24 @@ private:
           const size_t seenBytes = (states + 7) / 8;
           std::vector<std::unique_ptr<uint8_t[]>> seen;
           std::unique_ptr<PackedState[]> pending(new (std::nothrow) PackedState[frontierLimit]);
-          bool allocated = bool(pending);
-          for (size_t offset = 0; allocated && offset < seenBytes; offset += blockSize) {
-            seen.emplace_back(new (std::nothrow) uint8_t[std::min(blockSize, seenBytes - offset)]());
-            allocated = bool(seen.back());
+          if (pending) {
+            seen.resize((seenBytes + blockSize - 1) / blockSize);
+            seen[0].reset(new (std::nothrow) uint8_t[std::min(blockSize, seenBytes)]());
           }
-          if (allocated) {
+          if (pending && seen[0]) {
             size_t head = 0, tail = 1, queued = 1;
             pending[0].set(0);
             seen[0][0] = 1;
             bool overflow = false;
+            uint32_t lastYield = millis();
+            unsigned work = 0;
             for (size_t depth = 0; queued && !overflow; ++depth) {
               const size_t layerSize = queued;
               for (size_t i = 0; i < layerSize && !overflow; ++i) {
-                if (i % 1024 == 1023) vTaskDelay(1);
+                if (++work % 512 == 0 && millis() - lastYield >= 20) {
+                  vTaskDelay(1);
+                  lastYield = millis();
+                }
                 const uint32_t state = pending[head].get();
                 head = (head + 1) % frontierLimit;
                 --queued;
@@ -326,7 +334,16 @@ private:
                 for (unsigned direction = 0; direction < 4; ++direction) {
                   const uint32_t child = id[step(a, direction)] * stride + id[step(b, direction)];
                   const size_t byte = child / 8;
-                  uint8_t &flags = seen[byte / blockSize][byte % blockSize];
+                  auto &block = seen[byte / blockSize];
+                  if (!block) {
+                    const size_t offset = (byte / blockSize) * blockSize;
+                    block.reset(new (std::nothrow) uint8_t[std::min(blockSize, seenBytes - offset)]());
+                    if (!block) {
+                      overflow = true;
+                      break;
+                    }
+                  }
+                  uint8_t &flags = block[byte % blockSize];
                   const uint8_t bit = 1 << (child % 8);
                   if (flags & bit) continue;
                   if (queued == frontierLimit) {
@@ -489,46 +506,92 @@ private:
       return lowerBound;
     };
 
+    // Independent robots can keep their initial index throughout the search.
+    // Flood each robot's component once to check whether that shortcut applies.
+    bool independent = true;
+    {
+      std::vector<bool> visited(map.size());
+      for (Tile start : initial) {
+        if (visited[start]) {
+          independent = false;
+          break;
+        }
+        queue.clear();
+        queue.push_back(start);
+        visited[start] = true;
+        for (size_t head = 0; head < queue.size(); ++head) {
+          for (unsigned direction = 0; direction < 4; ++direction) {
+            const Tile next = step(queue[head], direction);
+            if (visited[next]) continue;
+            visited[next] = true;
+            queue.push_back(next);
+          }
+          if (head % 1024 == 1023) vTaskDelay(1);
+        }
+      }
+    }
+    std::vector<Tile>().swap(queue);
+    std::vector<std::array<Tile, 4>> moves;
+    if (map.size() <= 2048) moves.resize(map.size());
+    for (size_t tile = 0; tile < moves.size(); ++tile) {
+      if (map[tile] == '#') continue;
+      for (unsigned direction = 0; direction < 4; ++direction) {
+        moves[tile][direction] = step(tile, direction);
+      }
+      if (tile % 1024 == 1023) vTaskDelay(1);
+    }
+    auto move = [&](Tile tile, unsigned direction) {
+      return moves.empty() ? step(tile, direction) : moves[tile][direction];
+    };
+
     // Iterative deepening with an admissible bound: even the farthest robot
     // can advance at most one tile per broadcast.
     size_t bound = estimate(initial.data());
     if (bound == SIZE_MAX) return false;
-    std::vector<Tile> path, candidate(count);
-    std::vector<uint8_t> nextDirection;
-    constexpr size_t cacheLimit = 1024;
-    const size_t cacheSize = std::max(size_t(1), std::min(cacheLimit, size_t(8192) / count));
-    std::vector<Tile> cached(cacheSize * count);
-    std::vector<size_t> cachedDepth(cacheSize);
-    size_t work = 0;
-    while (true) {
+    if (bound == 0) {
+      total = 0;
+      return true;
+    }
+    std::atomic<size_t> best{SIZE_MAX};
+    auto search = [&](unsigned firstDirection, unsigned lastDirection) {
       size_t nextBound = SIZE_MAX;
-      path = initial;
-      nextDirection.assign(1, 0);
-      std::fill(cachedDepth.begin(), cachedDepth.end(), SIZE_MAX);
-      if (bound == 0) {
-        total = 0;
-        return true;
-      }
+      std::vector<Tile> path = initial;
+      std::vector<Tile> candidate(count);
+      std::vector<uint8_t> nextDirection{static_cast<uint8_t>(firstDirection)};
+      const size_t cacheLimit = lastDirection - firstDirection == 4 ? 1024 : 512;
+      const size_t cacheSize = std::max(size_t(1), std::min(cacheLimit, size_t(8192) / count));
+      std::vector<Tile> cached(cacheSize * count);
+      std::vector<uint16_t> cachedDepth(cacheSize, UINT16_MAX);
+      unsigned work = 0;
+      uint32_t lastYield = millis();
       while (!nextDirection.empty()) {
-        if (++work % 512 == 0) vTaskDelay(1);
+        if (best.load(std::memory_order_relaxed) != SIZE_MAX) break;
+        if (++work % 512 == 0 && millis() - lastYield >= 20) {
+          vTaskDelay(1);
+          lastYield = millis();
+        }
         const size_t depth = nextDirection.size() - 1;
-        if (nextDirection.back() == 4) {
+        if (nextDirection.back() == (depth ? 4 : lastDirection)) {
           nextDirection.pop_back();
           path.resize(depth * count);
           continue;
         }
         const unsigned direction = nextDirection.back()++;
         const Tile *positions = path.data() + depth * count;
-        std::copy(positions, positions + count, candidate.begin());
-        // Move the front robots first so robots behind can follow into vacated tiles.
-        for (size_t i = 0; i < count; ++i) {
-          const size_t index = direction == 1 || direction == 2 ? count - 1 - i : i;
-          const Tile next = step(positions[index], direction);
-          if (std::find(candidate.begin(), candidate.end(), next) == candidate.end()) {
-            candidate[index] = next;
+        if (independent) {
+          for (size_t i = 0; i < count; ++i) candidate[i] = move(positions[i], direction);
+        } else {
+          std::copy(positions, positions + count, candidate.begin());
+          // Move front robots first so others can follow into vacated tiles.
+          for (size_t i = 0; i < count; ++i) {
+            const size_t index = direction == 1 || direction == 2 ? count - 1 - i : i;
+            const Tile next = move(positions[index], direction);
+            if (std::find(candidate.begin(), candidate.end(), next) == candidate.end()) {
+              candidate[index] = next;
+            }
           }
+          std::sort(candidate.begin(), candidate.end());
         }
-        std::sort(candidate.begin(), candidate.end());
         if (std::equal(candidate.begin(), candidate.end(), positions)) continue;
         const size_t remaining = estimate(candidate.data());
         if (remaining == SIZE_MAX) continue;
@@ -539,8 +602,9 @@ private:
           continue;
         }
         if (!remaining) {
-          total = childDepth;
-          return true;
+          // Earlier bounds ruled out all shorter solutions.
+          best.store(childDepth, std::memory_order_relaxed);
+          break;
         }
 
         // Hash collisions replace cache entries. Prune only on an exact state match.
@@ -548,7 +612,7 @@ private:
         for (Tile tile : candidate) hash = (hash ^ tile) * 16777619U;
         const size_t slot = hash % cacheSize;
         Tile *entry = cached.data() + slot * count;
-        if (cachedDepth[slot] <= childDepth &&
+        if (cachedDepth[slot] != UINT16_MAX && cachedDepth[slot] <= childDepth &&
             std::equal(candidate.begin(), candidate.end(), entry)) continue;
         bool onPath = false;
         for (size_t ancestor = 0; ancestor < path.size(); ancestor += count) {
@@ -558,14 +622,45 @@ private:
           }
         }
         if (onPath) continue;
-        cachedDepth[slot] = childDepth;
+        cachedDepth[slot] = std::min(childDepth, size_t(UINT16_MAX));
         std::copy(candidate.begin(), candidate.end(), entry);
         path.insert(path.end(), candidate.begin(), candidate.end());
         nextDirection.push_back(0);
       }
-      if (nextBound == SIZE_MAX) return false;
+      return nextBound;
+    };
+
+    // Split the first broadcast directions across the two cores. The map
+    // and distance tables are shared read-only, with separate search paths.
+    struct Worker {
+      decltype(search) *run;
+      SemaphoreHandle_t done;
+      size_t nextBound;
+    };
+    SemaphoreHandle_t done = count >= 3 ? xSemaphoreCreateBinary() : nullptr;
+    while (true) {
+      Worker worker{&search, done, SIZE_MAX};
+      const bool parallel = done && xTaskCreatePinnedToCore(
+          [](void *context) {
+            auto &job = *static_cast<Worker *>(context);
+            const auto completion = job.done;
+            job.nextBound = (*job.run)(2, 4);
+            xSemaphoreGive(completion);
+            vTaskDelete(nullptr);
+          }, "aoc-broadcast", 3072, &worker, 1, nullptr, 1 - xPortGetCoreID()) == pdPASS;
+      size_t nextBound = search(0, parallel ? 2 : 4);
+      if (parallel) {
+        xSemaphoreTake(done, portMAX_DELAY);
+        nextBound = std::min(nextBound, worker.nextBound);
+      }
+      total = best.load(std::memory_order_relaxed);
+      if (total != SIZE_MAX || nextBound == SIZE_MAX) {
+        if (done) vSemaphoreDelete(done);
+        return total != SIZE_MAX;
+      }
       bound = nextBound;
     }
+
   }
 
   static void runPart1(const void *, TaskOutput &output, const String &input) {
